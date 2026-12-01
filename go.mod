@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de
-	github.com/bep/imagemeta v1.1.2
+	github.com/bep/imagemeta v1.2.1
 	github.com/bluesky-social/indigo v0.0.0-20261126035822-0cd86484540e
 	github.com/cretz/bine v0.2.0
 	github.com/gabriel-vasile/mimetype v1.4.16
@@ -19,7 +19,7 @@ require (
 	github.com/maypok86/otter/v2 v2.4.0
 	github.com/meilisearch/meilisearch-go v0.37.0
 	github.com/microcosm-cc/bluemonday v1.0.27
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/samber/lo v1.53.0
 	github.com/spf13/afero v1.15.0
@@ -33,10 +33,10 @@ require (
 	go.uber.org/zap v1.28.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto v0.59.0
-	gopkg.in/telebot.v4 v4.0.0
+	gopkg.in/telebot.v4 v4.0.1
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.2
-	miniflux.app/v2 v2.3.5
+	miniflux.app/v2 v2.3.6
 	willnorris.com/go/webmention v0.0.0-20250531043116-33a44c5fb605
 )
 
