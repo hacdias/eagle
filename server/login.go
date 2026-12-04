@@ -46,6 +46,14 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.loginLimiter.Allow() {
+		s.panelTemplate(w, r, http.StatusTooManyRequests, panelLoginTemplate, &loginPage{
+			Title: "Login",
+			Error: "Too many attempts. Try again later.",
+		})
+		return
+	}
+
 	username := r.FormValue("username")
 	password := r.FormValue("password")
 	correctPassword := bcrypt.CompareHashAndPassword([]byte(s.c.Login.Password), []byte(password)) == nil

@@ -30,6 +30,7 @@ import (
 	"go.hacdias.com/indielib/indieauth"
 
 	"go.uber.org/zap"
+	"golang.org/x/time/rate"
 )
 
 type contextKey string
@@ -53,6 +54,7 @@ type Server struct {
 
 	log           *zap.SugaredLogger
 	ias           *indieauth.Server
+	loginLimiter  *rate.Limiter
 	plugins       map[string]Plugin
 	actionPlugins map[string]ActionPlugin
 	syndicators   map[string]SyndicationPlugin
@@ -90,6 +92,7 @@ func NewServer(c *core.Config) (*Server, error) {
 			Timeout:   time.Second * 30,
 			Transport: core.PublicTransport(),
 		}),
+		loginLimiter: rate.NewLimiter(rate.Every(time.Second), 5),
 
 		cron: cron.New(),
 
