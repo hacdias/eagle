@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const hugoTimeout = 1 * time.Minute
+const hugoTimeout = 5 * time.Minute
 
 // ShouldBuild returns true if the website has to be built. This should only
 // return true after initialization.
