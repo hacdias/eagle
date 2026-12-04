@@ -161,9 +161,14 @@ func (m *Mastodon) Syndicate(ctx context.Context, e *core.Entry, sctx *server.Sy
 		return nil
 	}
 
+	photos, err := sctx.Photos()
+	if err != nil {
+		return err
+	}
+
 	toot := mastodon.Toot{
 		Visibility: mastodon.VisibilityPublic,
-		MediaIDs:   m.uploadPhotos(ctx, sctx.Photos),
+		MediaIDs:   m.uploadPhotos(ctx, photos),
 	}
 
 	if sctx.Status != "" {

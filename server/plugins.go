@@ -62,10 +62,12 @@ type Photo struct {
 	Height   int
 }
 
+// SyndicationContext holds the data used to create new posts. The photos and
+// thumbnail are fetched on first use, and only once.
 type SyndicationContext struct {
-	Thumbnail *Photo
+	Thumbnail func() (*Photo, error)
 	Status    string
-	Photos    []*Photo
+	Photos    func() ([]*Photo, error)
 }
 
 type Syndicator struct {

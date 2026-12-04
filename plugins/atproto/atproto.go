@@ -268,9 +268,14 @@ func (at *ATProto) Syndicate(ctx context.Context, e *core.Entry, sctx *server.Sy
 
 		// Create Bluesky post when it doesn't exist
 		if post == nil {
+			photo, err := sctx.Thumbnail()
+			if err != nil {
+				return err
+			}
+
 			var thumbnail *photoBlob
-			if sctx.Thumbnail != nil {
-				thumbnail, err = uploadPhoto(ctx, client, sctx.Thumbnail)
+			if photo != nil {
+				thumbnail, err = uploadPhoto(ctx, client, photo)
 				if err != nil {
 					return err
 				}
@@ -314,7 +319,12 @@ func (at *ATProto) Syndicate(ctx context.Context, e *core.Entry, sctx *server.Sy
 		if len(posts) > 0 {
 			photos = blueskyPostToPhotoBlobs(posts)
 		} else {
-			photos, err = uploadPhotos(ctx, client, sctx.Photos)
+			sctxPhotos, err := sctx.Photos()
+			if err != nil {
+				return err
+			}
+
+			photos, err = uploadPhotos(ctx, client, sctxPhotos)
 			if err != nil {
 				return err
 			}

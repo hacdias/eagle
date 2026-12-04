@@ -10,7 +10,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"sync"
 	"time"
 
 	_ "image/gif"
@@ -22,35 +24,40 @@ import (
 	"gorm.io/gorm"
 )
 
-func (s *Server) getEntrySyndicationContext(e *core.Entry) (*SyndicationContext, error) {
+func (s *Server) getEntrySyndicationContext(e *core.Entry) *SyndicationContext {
 	ctx := &SyndicationContext{}
 
-	// Get the first 4 photos from the entry
-	for _, p := range e.Photos {
-		data, mimetype, err := s.media.GetImage(p.URL)
+	ctx.Photos = sync.OnceValues(func() ([]*Photo, error) {
+		var photos []*Photo
+		for _, p := range e.Photos {
+			data, mimetype, err := s.media.GetImage(p.URL)
+			if err != nil {
+				return nil, err
+			}
+
+			photo := &Photo{
+				Data:     data,
+				MimeType: mimetype,
+				Title:    p.Title,
+				Alt:      p.Alt,
+				Width:    p.Width,
+				Height:   p.Height,
+			}
+
+			photos = append(photos, photo)
+		}
+		return photos, nil
+	})
+
+	ctx.Thumbnail = sync.OnceValues(func() (*Photo, error) {
+		thumbnail, err := s.getEntryThumbnail(e)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to get thumbnail: %w", err)
 		}
+		return thumbnail, nil
+	})
 
-		photo := &Photo{
-			Data:     data,
-			MimeType: mimetype,
-			Title:    p.Title,
-			Alt:      p.Alt,
-			Width:    p.Width,
-			Height:   p.Height,
-		}
-
-		ctx.Photos = append(ctx.Photos, photo)
-	}
-
-	thumbnail, err := s.getEntryThumbnail(e)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get thumbnail: %w", err)
-	}
-	ctx.Thumbnail = thumbnail
-
-	return ctx, nil
+	return ctx
 }
 
 // getEntryThumbnail returns the og:image of the built entry. It returns nil if
@@ -97,9 +104,10 @@ func (s *Server) getEntryThumbnail(e *core.Entry) (*Photo, error) {
 	return thumbnail, nil
 }
 
-func (s *Server) syndicate(e *core.Entry, syndicators []string, status string) error {
+// syndicate syndicates the entry, and returns whether it saved new syndications.
+func (s *Server) syndicate(e *core.Entry, syndicators []string, status string) (bool, error) {
 	if !e.IsPost() {
-		return nil
+		return false, nil
 	}
 
 	// Include syndicators that have already been used for this post
@@ -111,14 +119,11 @@ func (s *Server) syndicate(e *core.Entry, syndicators []string, status string) e
 
 	syndicators = lo.Uniq(syndicators)
 	if len(syndicators) == 0 {
-		return nil
+		return false, nil
 	}
 
 	// Get the syndication context
-	syndicationContext, err := s.getEntrySyndicationContext(e)
-	if err != nil {
-		return fmt.Errorf("failed to get syndication context: %w", err)
-	}
+	syndicationContext := s.getEntrySyndicationContext(e)
 	syndicationContext.Status = status
 
 	var errs error
@@ -142,17 +147,21 @@ func (s *Server) syndicate(e *core.Entry, syndicators []string, status string) e
 
 	// Syndicating takes a while: only save the syndications on top of the most
 	// recent version of the entry, so that changes made meanwhile are kept.
+	changed := true
 	if fresh, err := s.core.GetEntry(e.ID); err == nil {
+		changed = !slices.Equal(fresh.Syndications, e.Syndications)
 		fresh.Syndications = e.Syndications
 		e = fresh
 	}
 
-	err = s.core.SaveEntry(e)
-	if err != nil {
-		errs = errors.Join(errs, fmt.Errorf("failed to save entry after syndication: %w", err))
+	if changed {
+		err := s.core.SaveEntry(e)
+		if err != nil {
+			errs = errors.Join(errs, fmt.Errorf("failed to save entry after syndication: %w", err))
+		}
 	}
 	s.log.Infow("syndicated entry", "id", e.ID)
-	return errs
+	return changed, errs
 }
 
 func (s *Server) saveEntryWithHooks(e *core.Entry, options postSaveEntryOptions) error {
@@ -206,7 +215,7 @@ func (s *Server) postSaveEntry(e *core.Entry, options postSaveEntryOptions) {
 
 	// Syndications
 	syndicators, syndicationStatus := s.updateSchedule(e, options.syndicators, options.syndicationStatus)
-	err := s.syndicate(e, syndicators, syndicationStatus)
+	syndicated, err := s.syndicate(e, syndicators, syndicationStatus)
 	if err != nil {
 		s.log.Errorw("errors occurred while syndicating", "id", e.ID, "err", err)
 	}
@@ -237,8 +246,8 @@ func (s *Server) postSaveEntry(e *core.Entry, options postSaveEntryOptions) {
 		}
 	}
 
-	// Rebuild
-	if !options.skipBuild && !e.Deleted() && !e.Draft && !e.Future() {
+	// Rebuild with the new syndications. The entry itself was built before.
+	if syndicated && !options.skipBuild && !e.Deleted() && !e.Draft && !e.Future() {
 		s.build(false)
 	}
 
