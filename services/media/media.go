@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/samber/lo"
 	"go.hacdias.com/eagle/core"
+	"golang.org/x/sync/errgroup"
 )
 
 type Storage interface {
@@ -148,18 +150,24 @@ func (m *Media) uploadImage(filename string, data []byte) (*core.Photo, error) {
 	// All widths are uploaded, as they are expected to exist for "image:" URLs.
 	// Images are not enlarged: images narrower than the width are only
 	// re-encoded, keeping their size, and never larger than the original.
+	var g errgroup.Group
+	g.SetLimit(runtime.NumCPU())
 	for _, format := range formats {
 		for _, width := range widths {
-			variant, err := transform(data, string(format), int(width), 80, len(original))
-			if err != nil {
-				return nil, err
-			}
+			g.Go(func() error {
+				variant, err := transform(data, string(format), int(width), 80, len(original))
+				if err != nil {
+					return err
+				}
 
-			_, err = m.storage.UploadMedia(filepath.Join("image", strconv.Itoa(int(width)), filename+"."+string(format)), bytes.NewReader(variant))
-			if err != nil {
-				return nil, err
-			}
+				_, err = m.storage.UploadMedia(filepath.Join("image", strconv.Itoa(int(width)), filename+"."+string(format)), bytes.NewReader(variant))
+				return err
+			})
 		}
+	}
+
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 
 	photo.URL = "image:" + filename
