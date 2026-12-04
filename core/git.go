@@ -2,13 +2,19 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/samber/lo"
 )
+
+// gitTimeout bounds git commands, which run while holding the lock that every
+// save needs. A pull or push could otherwise hang on a stalled connection.
+const gitTimeout = 1 * time.Minute
 
 type fsSync interface {
 	Sync() (modified []ModifiedFile, err error)
@@ -38,6 +44,15 @@ func newGit(path string) fsSync {
 	return &git{dir: path}
 }
 
+func (g *git) command(args ...string) (*exec.Cmd, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = g.dir
+	// Children, such as ssh, may keep the output open once git is killed.
+	cmd.WaitDelay = 10 * time.Second
+	return cmd, cancel
+}
+
 func (g *git) Persist(message string, filenames ...string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -51,8 +66,8 @@ func (g *git) add(filenames ...string) error {
 		return strings.TrimPrefix(v, "/")
 	})
 	args := append([]string{"add", "--"}, filenames...)
-	cmd := exec.Command("git", args...)
-	cmd.Dir = g.dir
+	cmd, cancel := g.command(args...)
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git error (%w): %s", err, string(out))
@@ -62,8 +77,8 @@ func (g *git) add(filenames ...string) error {
 
 func (g *git) commit(message string) error {
 	args := []string{"commit", "-m", message, "--"}
-	cmd := exec.Command("git", args...)
-	cmd.Dir = g.dir
+	cmd, cancel := g.command(args...)
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil && !bytes.Contains(out, nothingToCommit) && !bytes.Contains(out, noChangedAdded) {
 		return fmt.Errorf("git error (%w): %s", err, string(out))
@@ -72,8 +87,8 @@ func (g *git) commit(message string) error {
 }
 
 func (g *git) hasStaged() bool {
-	cmd := exec.Command("git", "diff-index", "--quiet", "--cached", "HEAD", "--")
-	cmd.Dir = g.dir
+	cmd, cancel := g.command("diff-index", "--quiet", "--cached", "HEAD", "--")
+	defer cancel()
 	err := cmd.Run()
 	// NOTE: not totally correct. Other errors might have happened here.
 	return err != nil
@@ -125,8 +140,8 @@ func (g *git) Sync() ([]ModifiedFile, error) {
 }
 
 func (g *git) push() error {
-	cmd := exec.Command("git", "push")
-	cmd.Dir = g.dir
+	cmd, cancel := g.command("push")
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git error (%w): %s", err, string(out))
@@ -135,8 +150,8 @@ func (g *git) push() error {
 }
 
 func (g *git) pull() error {
-	cmd := exec.Command("git", "pull")
-	cmd.Dir = g.dir
+	cmd, cancel := g.command("pull")
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git error (%w): %s", err, string(out))
@@ -145,8 +160,8 @@ func (g *git) pull() error {
 }
 
 func (g *git) currentCommit() (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--verify", "HEAD")
-	cmd.Dir = g.dir
+	cmd, cancel := g.command("rev-parse", "--verify", "HEAD")
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("git error (%w): %s", err, string(out))
@@ -156,8 +171,8 @@ func (g *git) currentCommit() (string, error) {
 }
 
 func (g *git) fileContent(filename, commit string) (string, error) {
-	cmd := exec.Command("git", "show", fmt.Sprintf("%s:%s", commit, filename))
-	cmd.Dir = g.dir
+	cmd, cancel := g.command("show", fmt.Sprintf("%s:%s", commit, filename))
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if bytes.Contains(out, []byte("exists on disk, but not in")) {
@@ -173,8 +188,8 @@ func (g *git) fileContent(filename, commit string) (string, error) {
 func (g *git) changedFiles(since string) ([]ModifiedFile, error) {
 	// With -z, filenames are separated by NUL and not quoted, which would happen
 	// with non-ASCII characters.
-	cmd := exec.Command("git", "diff", "-z", "--name-only", since, "HEAD")
-	cmd.Dir = g.dir
+	cmd, cancel := g.command("diff", "-z", "--name-only", since, "HEAD")
+	defer cancel()
 	// Warnings are written to stderr, which must not be read as filenames.
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
