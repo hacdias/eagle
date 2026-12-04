@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
@@ -10,6 +11,8 @@ import (
 	"path/filepath"
 	"time"
 )
+
+const hugoTimeout = 1 * time.Minute
 
 // ShouldBuild returns true if the website has to be built. This should only
 // return true after initialization.
@@ -61,8 +64,12 @@ func (co *Core) Build(cleanBuildDirectory bool) error {
 		"--environment", "eagle",
 	}
 
-	cmd := exec.Command("hugo", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), hugoTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "hugo", args...)
 	cmd.Dir = co.cfg.SourceDirectory
+	cmd.WaitDelay = 10 * time.Second
 	out, err := cmd.CombinedOutput()
 
 	if err != nil {

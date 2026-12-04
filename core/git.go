@@ -12,8 +12,6 @@ import (
 	"github.com/samber/lo"
 )
 
-// gitTimeout bounds git commands, which run while holding the lock that every
-// save needs. A pull or push could otherwise hang on a stalled connection.
 const gitTimeout = 1 * time.Minute
 
 type fsSync interface {
