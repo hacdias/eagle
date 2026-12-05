@@ -6,7 +6,7 @@ require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de
 	github.com/bep/imagemeta v1.2.1
-	github.com/bluesky-social/indigo v0.0.0-20261130212241-c6fa5eee6ba5
+	github.com/bluesky-social/indigo v0.0.0-20261204211442-b198a45c3726
 	github.com/cretz/bine v0.2.0
 	github.com/gabriel-vasile/mimetype v1.4.16
 	github.com/go-chi/chi/v5 v5.5.0
