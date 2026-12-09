@@ -1,6 +1,6 @@
-FROM golang:1.27-alpine3.24 AS build
+FROM golang:1.27-alpine3.25 AS build
 
-ENV HUGO_VERSION=v0.171.1
+ENV HUGO_VERSION=v0.172.0
 RUN apk update && \
     apk add --no-cache git gcc g++ musl-dev && \
     go install github.com/magefile/mage@latest
