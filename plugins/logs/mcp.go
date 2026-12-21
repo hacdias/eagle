@@ -160,7 +160,7 @@ type LogMovieParams struct {
 	Name     string    `json:"name" jsonschema:"Title of the movie"`
 	Date     time.Time `json:"date" jsonschema:"When the movie was watched. A full RFC 3339 date-time with time and offset, e.g. 2026-10-16T21:30:00+01:00; a bare date is rejected"`
 	Rating   int       `json:"rating" jsonschema:"Rating of the movie, from 1 to 10"`
-	Location string    `json:"location" jsonschema:"Where the movie was watched, e.g. the cinema name"`
+	Location string    `json:"location,omitempty" jsonschema:"Cinema where the movie was watched. Omit if not watched at a cinema"`
 	Room     string    `json:"room,omitempty" jsonschema:"Cinema room or screen. Omit if not watched at a cinema"`
 	Row      string    `json:"row,omitempty" jsonschema:"Cinema seat row. Omit if not watched at a cinema"`
 	Seat     string    `json:"seat,omitempty" jsonschema:"Cinema seat. Omit if not watched at a cinema"`
