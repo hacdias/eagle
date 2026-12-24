@@ -127,7 +127,9 @@ func (ms *Meilisearch) Add(ee ...*core.Entry) error {
 		}
 	}
 
-	_, err := ms.client.Index(searchIndex).UpdateDocuments(context.Background(), docs, nil)
+	// Set the primary key in case the index was created implicitly without it.
+	pk := searchKey
+	_, err := ms.client.Index(searchIndex).UpdateDocuments(context.Background(), docs, &meilisearch.DocumentOptions{PrimaryKey: &pk})
 	return err
 }
 
