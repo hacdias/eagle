@@ -67,20 +67,7 @@ func NewMeilisearch(host, key string, co *core.Core) (*Meilisearch, error) {
 		}
 	}
 
-	_, err = client.Index(searchIndex).UpdateSearchableAttributes(ctx, &searcheableAttributes)
-	if err != nil {
-		return nil, err
-	}
-
-	// Tags must be filterable to be used as a facet.
-	_, err = client.Index(searchIndex).UpdateFilterableAttributes(ctx, &[]any{"tags"})
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = client.Index(searchIndex).UpdateFaceting(ctx, &meilisearch.Faceting{
-		MaxValuesPerFacet: maxTags,
-	})
+	err = updateSettings(ctx, client)
 	if err != nil {
 		return nil, err
 	}
@@ -91,9 +78,34 @@ func NewMeilisearch(host, key string, co *core.Core) (*Meilisearch, error) {
 	}, nil
 }
 
-func (ms *Meilisearch) ResetIndex() error {
-	_, err := ms.client.Index(searchIndex).DeleteAllDocuments(context.Background(), nil)
+// updateSettings applies the index settings. The index may have been implicitly
+// created with the default settings, so they're also applied on [Meilisearch.ResetIndex].
+func updateSettings(ctx context.Context, client meilisearch.ServiceManager) error {
+	_, err := client.Index(searchIndex).UpdateSearchableAttributes(ctx, &searcheableAttributes)
+	if err != nil {
+		return err
+	}
+
+	// Tags must be filterable to be used as a facet.
+	_, err = client.Index(searchIndex).UpdateFilterableAttributes(ctx, &[]any{"tags"})
+	if err != nil {
+		return err
+	}
+
+	_, err = client.Index(searchIndex).UpdateFaceting(ctx, &meilisearch.Faceting{
+		MaxValuesPerFacet: maxTags,
+	})
 	return err
+}
+
+func (ms *Meilisearch) ResetIndex() error {
+	ctx := context.Background()
+	_, err := ms.client.Index(searchIndex).DeleteAllDocuments(ctx, nil)
+	if err != nil {
+		return err
+	}
+
+	return updateSettings(ctx, ms.client)
 }
 
 // indexable returns whether the entry can be publicly searched.
