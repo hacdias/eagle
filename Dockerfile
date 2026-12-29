@@ -1,5 +1,6 @@
 FROM golang:1.27-alpine3.25 AS build
 
+# renovate: datasource=github-releases depName=gohugoio/hugo
 ENV HUGO_VERSION=v0.173.2
 RUN apk update && \
     apk add --no-cache git gcc g++ musl-dev && \

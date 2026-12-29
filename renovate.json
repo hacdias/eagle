@@ -5,7 +5,8 @@
     "group:allNonMajor",
     "group:allDigest",
     ":disableDependencyDashboard",
-    ":semanticCommitTypeAll(chore)"
+    ":semanticCommitTypeAll(chore)",
+    "customManagers:dockerfileVersions"
   ],
   "postUpdateOptions": [
     "gomodUpdateImportPaths",
