@@ -1,7 +1,7 @@
 FROM golang:1.27-alpine3.25 AS build
 
 # renovate: datasource=github-releases depName=gohugoio/hugo
-ENV HUGO_VERSION=v0.173.2
+ENV HUGO_VERSION=v0.174.0
 RUN apk update && \
     apk add --no-cache git gcc g++ musl-dev && \
     go install github.com/magefile/mage@latest
